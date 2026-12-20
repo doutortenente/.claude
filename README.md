@@ -5,6 +5,7 @@ Configuração pessoal do Claude Code: este repo **é** a pasta `~/.claude`.
 | Item | O que é |
 |---|---|
 | `skills/<nome>/` | 13 skills do pacote "nativas" do Claude (criação de skills e agentes, brainstorming, MCP, humanizer etc.) |
+| `skills/engenharia-de-prompt/` | skill própria: aplica a pesquisa de engenharia de prompt ao escrever prompt para outro modelo e ao decidir delegação |
 | `CLAUDE.md` | regras globais e persona |
 | `settings.json` | configurações, sem segredo |
 
