@@ -30,7 +30,7 @@ Um `.md` com frontmatter YAML + corpo markdown (que vira o system prompt):
 name: code-reviewer
 description: Especialista em revisão de código. Use logo após escrever ou modificar código.
 tools: Read, Grep, Glob, Bash      # opcional — herda todas se omitido
-model: sonnet                      # opcional — sonnet/opus/haiku ou inherit
+model: sonnet                      # opcional — sonnet/opus/haiku/fable, ID completo ou inherit
 ---
 
 Você é um revisor de código sênior. Quando invocado:
@@ -48,7 +48,8 @@ Dê feedback por prioridade: crítico (corrigir), aviso (deveria), sugestão.
 | `name`        |     sim     | Identificador único (minúsculas e hífens)               |
 | `description` |     sim     | **Quando** delegar pra este subagente — seja específico |
 | `tools`       |     não     | Lista de tools permitidas; omita pra herdar todas       |
-| `model`       |     não     | `sonnet` / `opus` / `haiku` ou `inherit`                |
+| `model`       |     não     | `sonnet` / `opus` / `haiku` / `fable`, ID completo (ex.: `claude-opus-5-5`) ou `inherit` |
+| `effort`      |     não     | `low` / `medium` / `high` / `xhigh` / `max`; os níveis dependem do modelo |
 
 ## A description é o que importa
 

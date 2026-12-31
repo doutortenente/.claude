@@ -1,6 +1,6 @@
 ---
 name: "ai-agent-workspace"
-description: "Give every AI agent its own computer: a persistent workspace with a filesystem, processes, shells, networking, and agent sessions on a lightweight in-process OS."
+description: "Give every AI agent its own computer: a persistent workspace with a filesystem, processes, shells, networking, and agent sessions on a lightweight in-process OS. Use when building, changing or debugging agent workspaces with RivetKit, Rivet Actors or agentOS."
 ---
 
 # AI Agent Workspaces
