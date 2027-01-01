@@ -282,10 +282,10 @@ argument-hint: [topic]
 | `agent`                    | No          | Which subagent type to use when `context: fork` is set. Options: `Explore`, `Plan`, `general-purpose`, or custom agents from `.claude/agents/`. Default: `general-purpose`.                                               |
 | `disable-model-invocation` | No          | Set to `true` to prevent Claude from automatically loading this skill. Use for workflows you want to trigger manually with `/name`. Default: `false`.                                                                     |
 | `user-invocable`           | No          | Set to `false` to hide from the `/` menu. Use for background knowledge users shouldn't invoke directly. Default: `true`.                                                                                                  |
-| `allowed-tools`            | No          | Pre-approved tools list. **Recommendation: Do NOT set this field.** Omitting it gives the skill full tool access governed by the user's permission settings. Setting it restricts the skill's capabilities unnecessarily. |
+| `allowed-tools`            | No          | Tools Claude can use without asking permission once this skill is invoked. It only pre-approves the listed tools: Claude can still call tools that aren't listed, under the user's permission settings. To block tools while the skill is active, use `disallowed-tools`. |
 | `model`                    | No          | Model to use when this skill is active.                                                                                                                                                                                   |
 | `argument-hint`            | No          | Hint shown during autocomplete to indicate expected arguments. Example: `[issue-number]` or `[filename] [format]`.                                                                                                        |
-| `hooks`                    | No          | Hooks scoped to this skill's lifecycle. Example: `hooks: { pre-invoke: [{ command: "echo Starting" }] }`. See Claude Code Hooks documentation.                                                                            |
+| `hooks`                    | No          | Hooks scoped to this skill's lifecycle, as a YAML map keyed by event name, such as `PreToolUse`, in the same format as hooks in settings files. See "Hooks in skills and agents" in the Claude Code Hooks documentation.       |
 
 **Special placeholder:** `$ARGUMENTS` in skill content is replaced with text the user provides after the skill name. For
 example, `/deep-research quantum computing` replaces `$ARGUMENTS` with `quantum computing`.
@@ -295,25 +295,27 @@ example, `/deep-research quantum computing` replaces `$ARGUMENTS` with `quantum 
 **This is the most important architectural decision when designing a skill.** Choosing wrong will silently break your
 skill's core capabilities.
 
-**CRITICAL CONSTRAINT: Subagents cannot spawn other subagents.** A skill running with `context: fork` (as a subagent)
-CANNOT:
+**What `context: fork` changes:** the skill runs in a new subagent of the type set in `agent`, with the skill content as
+its prompt. That subagent:
 
-- Use the Task tool to spawn parallel exploration agents
-- Use the Skill tool to invoke other skills
-- Orchestrate any multi-agent workflow
+- Does not see the conversation history, so the skill's instructions have to stand on their own
+- Runs in the background by default, with the narrower tool set of background subagents (set `background: false` to
+  wait for the result and keep the full tool set)
+- Can still spawn subagents of its own (by default up to three layers below the main conversation) and can still
+  invoke other skills through the Skill tool
 
 **Decision guide:**
 
-| Your skill needs to...                             | Use                        | Why                                 |
-| -------------------------------------------------- | -------------------------- | ----------------------------------- |
-| Orchestrate parallel agents (Task tool)            | **Inline** (no `context`)  | Subagents can't spawn subagents     |
-| Call other skills (Skill tool)                     | **Inline** (no `context`)  | Subagents can't invoke skills       |
-| Run Bash commands for external CLIs                | **Inline** (no `context`)  | Full tool access in main context    |
-| Perform a single focused task (research, analysis) | **Fork** (`context: fork`) | Isolated context, clean execution   |
-| Provide reference knowledge (coding conventions)   | **Inline** (no `context`)  | Guidelines enrich main conversation |
-| Be callable BY other skills                        | **Fork** (`context: fork`) | Must be a subagent to be spawned    |
+| Your skill needs to...                             | Use                        | Why                                                   |
+| -------------------------------------------------- | -------------------------- | ----------------------------------------------------- |
+| Orchestrate parallel agents (Agent tool)           | **Inline** (no `context`)  | Keeps the conversation history and the full tool set  |
+| Call other skills (Skill tool)                     | **Inline** (no `context`)  | Works in a fork too; inline keeps the conversation    |
+| Run Bash commands for external CLIs                | **Inline** (no `context`)  | Full tool access in main context                      |
+| Perform a single focused task (research, analysis) | **Fork** (`context: fork`) | Isolated context, clean execution                     |
+| Provide reference knowledge (coding conventions)   | **Inline** (no `context`)  | A fork with no task returns without meaningful output |
+| Be callable BY other skills                        | Inline or fork             | A skill invokes another through the Skill tool        |
 
-**Example: Orchestrator skill (MUST be inline):**
+**Example: Orchestrator skill (inline):**
 
 ```yaml
 ---
@@ -321,7 +323,7 @@ name: product-analysis
 description: Multi-path parallel product analysis with cross-model synthesis
 ---
 
-# Orchestrates parallel agents — inline is REQUIRED
+# Orchestrates parallel agents — inline keeps the conversation history
 1. Auto-detect available tools (which codex, etc.)
 2. Launch 3-5 Task agents in parallel (Explore subagents)
 3. Optionally invoke /competitors-analysis via Skill tool
@@ -375,7 +377,8 @@ competitors-analysis (fork, specialist)
 
 **Rules for composability:**
 
-1. The **caller** must be inline (no `context: fork`) to use Task/Skill tools
+1. The **caller** is usually inline (no `context: fork`) to keep the conversation history; a forked caller can still
+   use the Agent and Skill tools
 2. The **callee** should use `context: fork` to run in isolated subagent context
 3. Each skill has a single responsibility — don't mix orchestration with execution
 4. Share methodology via references (e.g., checklists, templates), not by duplicating code
@@ -448,7 +451,7 @@ not require users to remember what tools are installed.
 
 | Frontmatter                                        | You can invoke | Claude can invoke | Subagents can use               |
 | -------------------------------------------------- | -------------- | ----------------- | ------------------------------- |
-| (default)                                          | Yes            | Yes               | No (runs inline)                |
+| (default)                                          | Yes            | Yes               | Yes (through the Skill tool)    |
 | `context: fork`                                    | Yes            | Yes               | Yes                             |
 | `disable-model-invocation: true`                   | Yes            | No                | No                              |
 | `context: fork` + `disable-model-invocation: true` | Yes            | No                | Yes (when explicitly delegated) |
